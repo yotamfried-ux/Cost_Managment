@@ -32,6 +32,18 @@ function allowed(record: Batch["records"][number]) {
   return !!record.postKey && keyPattern.test(record.postKey) && record.postKey.startsWith(prefix) && record.key === `${record.postKey}:${record.date}`;
 }
 
+// Method-specific authenticated connectivity check. Never opens the ledger.
+export async function HEAD(request: Request) {
+  const verdict = verifyRequest(
+    process.env.D2R_MARKETING_SECRET,
+    request.headers.get("x-d2r-timestamp"),
+    request.headers.get("x-d2r-signature"),
+    "d2r-marketing-connectivity-v1",
+  );
+  const status = verdict === "ok" ? 204 : verdict === "unconfigured" ? 503 : 401;
+  return new Response(null, { status, headers: { "cache-control": "no-store" } });
+}
+
 // Separate key and record scope, so activating Marketing does not change the legacy Director signer.
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") ?? "0");
